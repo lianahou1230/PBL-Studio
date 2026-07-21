@@ -1,68 +1,31 @@
 import { UserRole } from "@prisma/client"
 import { prisma } from "@/lib/db"
-import { COLLAB_HEALTH_LABEL, type CollabHealthLabel } from "@/lib/ui-labels"
+import {
+  breakdownScoreFromMetrics,
+  labelFromScore,
+  scoreFromMetrics,
+  type CollabScoreInputs,
+} from "@/lib/collab-score"
+import type { CollabHealthLabel } from "@/lib/ui-labels"
+import { MEMBER_INACTIVE_AFTER_MS } from "@/lib/user-activity"
 
-export type CollaborationMetrics = {
-  discussionPosts30d: number
-  discussionReplies30d: number
-  draftSnapshots7d: number
-  stageWorkComments30d: number
-  interventions30d: number
-  publishedStages: number
-  completedStages: number
-  inactiveMemberCount: number
+export type CollaborationMetrics = CollabScoreInputs & {
   score: number
   label: CollabHealthLabel
 }
 
+export { breakdownScoreFromMetrics, labelFromScore, scoreFromMetrics }
+export type { CollabScoreBreakdown, CollabScoreInputs } from "@/lib/collab-score"
+
 const MS_7D = 7 * 86_400_000
 const MS_30D = 30 * 86_400_000
-
-function clamp(n: number, lo: number, hi: number) {
-  return Math.max(lo, Math.min(hi, n))
-}
-
-export function scoreFromMetrics(
-  m: Omit<CollaborationMetrics, "score" | "label">,
-  updateStatus: "normal" | "warning" | "danger",
-): number {
-  let score = 0
-  score += clamp(m.discussionPosts30d * 5, 0, 28)
-  score += clamp(m.discussionReplies30d * 2, 0, 28)
-  score += clamp(m.draftSnapshots7d * 2, 0, 24)
-  score += clamp(m.stageWorkComments30d * 2, 0, 20)
-  score += clamp(m.publishedStages * 6, 0, 24)
-  score += clamp(m.completedStages * 4, 0, 20)
-
-  if (updateStatus === "danger") score = Math.min(score, 26)
-  else if (updateStatus === "warning") score = Math.min(score, 48)
-
-  return Math.round(clamp(score, 0, 100))
-}
-
-export function labelFromScore(score: number): CollaborationMetrics["label"] {
-  if (score >= 42) return COLLAB_HEALTH_LABEL.strong
-  if (score >= 18) return COLLAB_HEALTH_LABEL.moderate
-  return COLLAB_HEALTH_LABEL.weak
-}
 
 /** Aggregate collaboration counters shared by monitor and export. */
 export async function fetchCollaborationMetricsByGroup(
   projectId: string,
   groupIds: string[],
-): Promise<
-  Record<
-    string,
-    Omit<CollaborationMetrics, "score" | "label"> & {
-      publishedStages: number
-      completedStages: number
-    }
-  >
-> {
-  const empty = (): Omit<CollaborationMetrics, "score" | "label"> & {
-    publishedStages: number
-    completedStages: number
-  } => ({
+): Promise<Record<string, CollabScoreInputs>> {
+  const empty = (): CollabScoreInputs => ({
     discussionPosts30d: 0,
     discussionReplies30d: 0,
     draftSnapshots7d: 0,
@@ -73,7 +36,7 @@ export async function fetchCollaborationMetricsByGroup(
     inactiveMemberCount: 0,
   })
 
-  const out: Record<string, ReturnType<typeof empty>> = {}
+  const out: Record<string, CollabScoreInputs> = {}
   for (const id of groupIds) out[id] = empty()
   if (groupIds.length === 0) return out
 
@@ -166,7 +129,7 @@ export async function fetchCollaborationMetricsByGroup(
     if (w.status === "COMPLETED") out[w.groupId].completedStages += 1
   }
 
-  const inactiveThreshold = now - 3 * MS_7D
+  const inactiveThreshold = now - MEMBER_INACTIVE_AFTER_MS
   for (const m of memberships) {
     const gid = m.groupId
     if (!out[gid]) continue
@@ -178,13 +141,13 @@ export async function fetchCollaborationMetricsByGroup(
 }
 
 export function buildFullHealth(
-  metrics: Omit<CollaborationMetrics, "score" | "label"> & { publishedStages: number; completedStages: number },
+  metrics: CollabScoreInputs,
   updateStatus: "normal" | "warning" | "danger",
 ): CollaborationMetrics {
-  const score = scoreFromMetrics(metrics, updateStatus)
+  const { score, label } = breakdownScoreFromMetrics(metrics, updateStatus)
   return {
     ...metrics,
     score,
-    label: labelFromScore(score),
+    label,
   }
 }

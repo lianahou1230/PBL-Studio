@@ -92,7 +92,6 @@ export function TeacherCourseDetails({
   courseDescription,
   startDate,
   endDate,
-  isNewCourse = false, 
   onBack, 
   onProjectClick,
   onCreateProject,
@@ -100,6 +99,15 @@ export function TeacherCourseDetails({
   const [apiCourse, setApiCourse] = useState<Awaited<ReturnType<typeof getTeacherCourseDetail>>["course"] | null>(
     null,
   )
+  const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [newTitle, setNewTitle] = useState("")
+  const [newContent, setNewContent] = useState("")
+  const [isPinned, setIsPinned] = useState(false)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null)
+  const [stageEditorProject, setStageEditorProject] = useState<TeacherCourseProject | null>(null)
+  const [stageDrafts, setStageDrafts] = useState<StageDraft[]>([])
+  const [savingStages, setSavingStages] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -124,9 +132,7 @@ export function TeacherCourseDetails({
       active = false
     }
   }, [courseId])
-  
-  const [announcements, setAnnouncements] = useState<Announcement[]>([])
-  
+
   const displayCourseName = apiCourse?.name ?? courseName ?? "Loading course"
   const displayCourseDescription = apiCourse?.description ?? courseDescription ?? ""
   const displayStudentCount = apiCourse?.studentCount ?? 0
@@ -143,22 +149,19 @@ export function TeacherCourseDetails({
           groupCount: p.groupCount,
         }))
       : []
-  
+
   // Format date from YYYY-MM-DD to YYYY.MM.DD
   const formatDate = (dateStr: string | undefined): string => {
     if (!dateStr) return ""
     return dateStr.replace(/-/g, ".")
   }
-  
+
   // Display date range from API or freshly created course props.
   const displayDateRange = apiCourse
     ? `${formatDate(apiCourse.startDate.slice(0, 10))} - ${formatDate(apiCourse.endDate.slice(0, 10))}`
     : startDate && endDate
       ? `${formatDate(startDate)} - ${formatDate(endDate)}`
       : "Not set"
-  const [newTitle, setNewTitle] = useState("")
-  const [newContent, setNewContent] = useState("")
-  const [isPinned, setIsPinned] = useState(false)
 
   useEffect(() => {
     const draft = loadAnnouncementDraft(courseId)
@@ -167,14 +170,6 @@ export function TeacherCourseDetails({
     setNewContent(draft.content)
     setIsPinned(draft.isPinned)
   }, [courseId])
-  
-  // Dialog state for viewing announcement details
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null)
-
-  const [stageEditorProject, setStageEditorProject] = useState<TeacherCourseProject | null>(null)
-  const [stageDrafts, setStageDrafts] = useState<StageDraft[]>([])
-  const [savingStages, setSavingStages] = useState(false)
   
   // Handle view announcement detail
   const handleViewAnnouncement = (announcement: Announcement) => {

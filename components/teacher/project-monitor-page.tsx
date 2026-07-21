@@ -44,6 +44,7 @@ import {
   type GroupCollaborationHealth,
   type TeacherProjectMonitorData,
 } from "@/lib/api-client"
+import { breakdownScoreFromMetrics } from "@/lib/collab-score"
 import { COLLAB_HEALTH_LABEL, normalizeCollabHealthLabel } from "@/lib/ui-labels"
 
 const STATUS_RANK: Record<TeacherProjectMonitorData["groups"][number]["updateStatus"], number> = {
@@ -291,15 +292,26 @@ export function ProjectMonitorPage({ projectId, onBack, onViewGroup }: ProjectMo
     return ""
   }
 
-  const healthTooltipLines = (h: GroupCollaborationHealth) => [
-    `Overall score ${h.score} (student discussion & showcase comments, snapshots, publication, completion, and update status; instructor posts excluded)`,
-    `Student discussion posts (30d): ${h.discussionPosts30d}; student replies: ${h.discussionReplies30d}`,
-    `Draft snapshots (7d): ${h.draftSnapshots7d}`,
-    `Student showcase comments (30d): ${h.stageWorkComments30d}`,
-    `Instructor feedback (30d): ${h.interventions30d}`,
-    `Published stage blocks: ${h.publishedStages}; completed stage blocks: ${h.completedStages}`,
-    `Members inactive >3 days: ${h.inactiveMemberCount}`,
-  ]
+  const healthTooltipLines = (
+    h: GroupCollaborationHealth,
+    updateStatus: TeacherProjectMonitorData["groups"][number]["updateStatus"],
+  ) => {
+    const b = breakdownScoreFromMetrics(h, updateStatus)
+    return [
+      `Overall ${h.score}/100 — four process pillars minus equity & scaffolding-need penalties, then update-status ceiling (instructor discussion posts excluded)`,
+      `Dialogue ${b.dialogue}/28: posts ${h.discussionPosts30d} (×4, cap 16) + replies ${h.discussionReplies30d} (×2, cap 12) — team knowledge-building talk`,
+      `Iteration ${b.iteration}/18: draft snapshots (7d) ${h.draftSnapshots7d} (×3, cap 18) — recent formative revision`,
+      `Peer exchange ${b.peerExchange}/15: showcase comments ${h.stageWorkComments30d} (×3, cap 15) — authentic cross-group audience`,
+      `Progress ${b.progress}/27: published ${h.publishedStages} (×5, cap 15) + completed ${h.completedStages} (×4, cap 12) — inspectable milestones`,
+      `Equity −${b.equityPenalty}: members inactive >3d = ${h.inactiveMemberCount} (−7 each, cap −21)`,
+      `Scaffolding need −${b.scaffoldPenalty}: instructor feedback (30d) = ${h.interventions30d} (−3 each, cap −9)`,
+      updateStatus === "danger"
+        ? `Update status ceiling: Needs attention → score capped at 28 (raw before cap ${b.beforeStatusCap})`
+        : updateStatus === "warning"
+          ? `Update status ceiling: Quiet → score capped at 52 (raw before cap ${b.beforeStatusCap})`
+          : `Update status: On track (no extra ceiling; raw ${b.beforeStatusCap})`,
+    ]
+  }
 
   const getStatusDisplay = (group: TeacherProjectMonitorData["groups"][number]) => {
     const color =
@@ -361,7 +373,7 @@ export function ProjectMonitorPage({ projectId, onBack, onViewGroup }: ProjectMo
                 </p>
                 <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                   <Activity className="size-3.5 shrink-0" />
-                  Collaboration health combines student discussion activity, draft snapshots, showcase comments, publication/completion, and member activity (instructor posts excluded). Teams needing attention lower the rating.
+                  Collaboration health uses four process pillars (dialogue, iteration, peer exchange, progress), then subtracts equity (inactive members) and scaffolding-need (recent instructor feedback) penalties. Quiet/Needs-attention update status also caps the score. Heuristic for prioritisation only — not a learning diagnosis.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -386,7 +398,7 @@ export function ProjectMonitorPage({ projectId, onBack, onViewGroup }: ProjectMo
                     <p className={`text-sm mt-2 ${stage.isActive ? "text-primary font-medium" : "text-muted-foreground"}`}>{stage.groupsEnteredPercent}% of teams entered</p>
                     <div className="mt-3">
                       <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="text-muted-foreground">Completion</span>
+                        <span className="text-muted-foreground">Completion among entered</span>
                         <span className={stage.isActive ? "text-foreground font-medium" : "text-muted-foreground"}>{stage.completionPercent}%</span>
                       </div>
                       <Progress value={stage.completionPercent} className={`h-2 ${!stage.isActive ? "opacity-40" : ""}`} />
@@ -473,7 +485,7 @@ export function ProjectMonitorPage({ projectId, onBack, onViewGroup }: ProjectMo
                                 </TooltipTrigger>
                                 <TooltipContent side="left" className="max-w-xs text-left text-xs leading-relaxed">
                                   <ul className="list-disc pl-4 space-y-1">
-                                    {healthTooltipLines(group.health).map((line) => (
+                                    {healthTooltipLines(group.health, group.updateStatus).map((line) => (
                                       <li key={line}>{line}</li>
                                     ))}
                                   </ul>

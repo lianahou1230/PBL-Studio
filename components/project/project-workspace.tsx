@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import Image from "next/image"
 import {
   ArrowLeft,
   AtSign,
@@ -146,7 +147,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
     const sc = activeWork?.selfCheck
     setSelfCheckNote(sc?.note ?? "")
     setCheckedSelfIds(new Set(sc?.checkedIds ?? []))
-  }, [activeWork?.id, activeStage?.id])
+  }, [activeWork?.id, activeStage?.id, activeWork?.selfCheck])
 
   const loadPublishedDetail = async () => {
     if (!activeWork?.isPublished) {
@@ -877,9 +878,11 @@ function StageTeacherExample({ url }: { url: string }) {
       <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Instructor example</p>
       {isImageAssetUrl(url) ? (
         <a href={url} target="_blank" rel="noopener noreferrer" className="inline-block">
-          <img
+          <Image
             src={url}
             alt="Instructor example"
+            width={800}
+            height={450}
             className="max-h-56 w-auto max-w-full rounded-md border border-slate-200 dark:border-slate-700 object-contain"
           />
         </a>

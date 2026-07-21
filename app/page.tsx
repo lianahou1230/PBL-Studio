@@ -133,10 +133,6 @@ export default function DashboardPage() {
     setCurrentView({ type: "course", courseId })
   }
 
-  const handleBackToProject = (projectId: string, courseId: string) => {
-    setCurrentView({ type: "project", projectId, courseId })
-  }
-
   const handleStartProject = (projectId: string, courseId: string) => {
     setCurrentView({ type: "workspace", projectId, courseId })
   }

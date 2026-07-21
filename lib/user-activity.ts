@@ -102,6 +102,9 @@ export function resolveMemberLastActive(stored: Date | null | undefined, derived
 
 const INACTIVE_THRESHOLD_MS = 3 * 86_400_000
 
+/** Members with no activity for more than this window are counted inactive (3 days). */
+export const MEMBER_INACTIVE_AFTER_MS = INACTIVE_THRESHOLD_MS
+
 export function isMemberInactive(lastActive: Date | null) {
   if (!lastActive) return true
   return Date.now() - lastActive.getTime() > INACTIVE_THRESHOLD_MS

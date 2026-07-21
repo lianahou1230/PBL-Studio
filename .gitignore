@@ -33,3 +33,6 @@ yarn.lock
 
 # Local uploads (dev)
 public/uploads/
+
+# Local project docs (not for GitHub)
+docs/

@@ -88,20 +88,33 @@ npm run prisma:generate
 npm run prisma:migrate
 ```
 
-### 5. (Optional) Seed demo data
+### 5. (Optional) Seed evaluation / demo data
 
 ```bash
 npm run prisma:seed
 ```
 
+Resets the SQLite database and loads an **8-team** multi-group evaluation fixture (recency tiers, publish/completion mix, interventions, inactive member, pending join application).
+
 | Role | Email | Password |
 |------|-------|----------|
 | Instructor | `teacher@example.com` | `teacher123` |
-| Student | `student@example.com` | `student123` |
+| Student (Team Alpha leader) | `student@example.com` | `student123` |
+| Students | `s02@example.com` … `s16@example.com` | `student123` |
+| Pending applicant (not on a team) | `pending@example.com` | `student123` |
 
 Demo course invite code (**case-sensitive**): `COURSE2026`
 
-Seed data includes one sample course, an in-progress project (with stages), the student already on a team, and two course announcements.
+| Team | Supervision fixture |
+|------|---------------------|
+| Alpha — On track | Recent activity; discussion; published + in-progress stages |
+| Beta — Quiet | ~2 days idle (warning); pending join application |
+| Gamma — Needs attention | ~6 days idle (danger); prior group intervention |
+| Delta — No updates yet | `lastActivityAt` null; no stage work |
+| Epsilon — High progress | Strong collaboration; stages 1–4 completed & published |
+| Zeta — Entered incomplete | Entered stages; completion % among entered |
+| Eta — Scaffolded | Group + individual interventions (score penalty signal) |
+| Theta — Uneven participation | One member inactive >3 days (equity penalty) |
 
 ### 6. Start the dev server
 
@@ -135,8 +148,10 @@ Some stages enable `aiTutorEnabled` by default. Coze-related env vars are reserv
 | Command | Purpose |
 |---------|---------|
 | `npm run dev` | Local development |
-| `npm run build` | Production build |
+| `npm run build` | Production build (includes TypeScript check) |
 | `npm run start` | Run production server |
+| `npm run typecheck` | Strict TypeScript check (`tsc --noEmit`) |
+| `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript) |
 | `npm run prisma:generate` | Generate Prisma Client |
 | `npm run prisma:migrate` | Apply migrations (`migrate dev`) |
 | `npm run prisma:seed` | Run `prisma/seed.ts` |
@@ -163,7 +178,7 @@ prisma/
   migrations/
   seed.ts
 public/              # Static assets; uploads under public/uploads/
-middleware.ts        # Session gate (`/`, `/login`, protected APIs)
+proxy.ts             # Session gate (`/`, `/login`, protected APIs)
 ```
 
 ## Main API groups

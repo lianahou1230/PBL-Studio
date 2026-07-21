@@ -1,4 +1,4 @@
-import { StageWorkStatus } from "@prisma/client"
+import { StageWorkStatus, type Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { fail, ok } from "@/lib/http"
@@ -33,7 +33,7 @@ function mapWorkResponse(work: {
   completedAt: Date | null
   updatedAt: Date
   lastDraftSavedAt: Date | null
-  selfCheckJson: unknown
+  selfCheckJson: Prisma.JsonValue | null
   likes: Array<{ id: string }>
   _count: { likes: number; comments: number; snapshots: number }
 }) {

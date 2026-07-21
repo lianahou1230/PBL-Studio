@@ -32,14 +32,18 @@ export async function GET(_: Request, context: { params: Promise<{ courseId: str
     return fail("Course not found or you don't have access", 404)
   }
 
+  // Locals preserve narrowing inside nested helpers (TS does not retain checks across closures).
+  const currentUser = user
+  const currentCourse = course
+
   const studentMembershipsByProjectId =
-    user.role === "STUDENT"
+    currentUser.role === "STUDENT"
       ? new Map(
           (
             await prisma.groupMembership.findMany({
               where: {
-                userId: user.id,
-                projectId: { in: course.projects.map((project) => project.id) },
+                userId: currentUser.id,
+                projectId: { in: currentCourse.projects.map((project) => project.id) },
               },
               include: {
                 group: { select: { projectCompletedAt: true } },
@@ -49,8 +53,8 @@ export async function GET(_: Request, context: { params: Promise<{ courseId: str
         )
       : null
 
-  function mapProjectStatus(project: (typeof course.projects)[number]) {
-    if (user.role === "TEACHER") {
+  function mapProjectStatus(project: (typeof currentCourse.projects)[number]) {
+    if (currentUser.role === "TEACHER") {
       return project.status === "IN_PROGRESS"
         ? STUDENT_PROJECT_STATUS.inProgress
         : project.status === "COMPLETED"
@@ -65,13 +69,13 @@ export async function GET(_: Request, context: { params: Promise<{ courseId: str
   }
   return ok({
     course: {
-      id: course.id,
-      name: course.name,
-      teacher: course.teacher.name,
-      description: course.description,
-      startDate: course.startDate,
-      endDate: course.endDate,
-      projects: course.projects.map((project) => ({
+      id: currentCourse.id,
+      name: currentCourse.name,
+      teacher: currentCourse.teacher.name,
+      description: currentCourse.description,
+      startDate: currentCourse.startDate,
+      endDate: currentCourse.endDate,
+      projects: currentCourse.projects.map((project) => ({
         id: project.id,
         name: project.name,
         description: project.description,

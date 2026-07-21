@@ -22,7 +22,8 @@ export async function GET(_: Request, context: { params: Promise<{ projectId: st
       id: stage.id,
       name: stage.name,
       groupsEnteredPercent: totalGroups ? Math.round((entered / totalGroups) * 100) : 0,
-      completionPercent: totalGroups ? Math.round((completed / totalGroups) * 100) : 0,
+      // Completion is among teams that have entered this stage (not all project teams).
+      completionPercent: entered ? Math.round((completed / entered) * 100) : 0,
       isActive: entered > 0,
     }
   })
