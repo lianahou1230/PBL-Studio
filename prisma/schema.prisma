@@ -1,0 +1,455 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+}
+
+enum ProjectStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum GroupApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum StageWorkStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum NotificationType {
+  TEACHER_INTERVENTION
+  TEACHER_MENTION
+  TEACHER_REPLY
+  SYSTEM_ALERT
+  STUDENT_MESSAGE_REPLY
+  CROSS_GROUP_COMMENT
+  GROUP_APPLICATION_REJECTED
+  GROUP_APPLICATION_APPROVED
+}
+
+model User {
+  id               String            @id @default(cuid())
+  email            String            @unique
+  phone            String?           @unique
+  passwordHash     String
+  name             String
+  avatarUrl        String?
+  lastActiveAt     DateTime?
+  role             UserRole
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  sessions         Session[]
+  taughtCourses    Course[]          @relation("CourseTeacher")
+  courseMembers    CourseMember[]
+  groupMemberships GroupMembership[]
+  groupApplications GroupApplication[]
+  authoredAnnouncements Announcement[] @relation("AnnouncementAuthor")
+  announcementReads AnnouncementRead[]
+  uploads          Upload[]
+  posts            DiscussionPost[]
+  replies          DiscussionReply[]
+  stageSnapshots   StageWorkSnapshot[]
+  stageComments    StageWorkComment[]
+  stageWorkLikes   StageWorkLike[]
+  stageCommentLikes StageWorkCommentLike[]
+  postLikes        DiscussionPostLike[]
+  replyLikes       DiscussionReplyLike[]
+  sentInterventions TeacherIntervention[] @relation("TeacherInterventionAuthor")
+  notifications    Notification[]
+  lectureFiles     LectureFile[]         @relation("LectureFileUploader")
+  aiTutorMessages  AITutorMessage[]
+}
+
+model Upload {
+  id           String   @id @default(cuid())
+  userId       String
+  storageKey   String   @unique
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Course {
+  id           String        @id @default(cuid())
+  name         String
+  description  String
+  inviteCode   String        @unique
+  teacherId    String
+  startDate    DateTime
+  endDate      DateTime
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  teacher      User          @relation("CourseTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  members      CourseMember[]
+  projects     Project[]
+  announcements Announcement[]
+  lectureFiles LectureFile[]
+}
+
+model CourseMember {
+  id        String    @id @default(cuid())
+  userId    String
+  courseId  String
+  joinedAt  DateTime  @default(now())
+  leftAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+enum GroupHealthStatus {
+  HEALTHY
+  WATCH
+  AT_RISK
+}
+
+model Project {
+  id          String           @id @default(cuid())
+  name        String
+  description String
+  courseId    String
+  startDate   DateTime?
+  endDate     DateTime?
+  maxGroupSize Int             @default(5)
+  status      ProjectStatus    @default(NOT_STARTED)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  stages      ProjectStage[]
+  groups      Group[]
+  memberships GroupMembership[]
+  applications GroupApplication[]
+  posts       DiscussionPost[]
+  stageWorks  StageWork[]
+  interventions TeacherIntervention[]
+}
+
+model ProjectStage {
+  id              String   @id @default(cuid())
+  projectId       String
+  name            String
+  description     String?
+  order           Int
+  guideText       String?
+  exampleAssetUrl String?
+  aiTutorEnabled  Boolean  @default(false)
+  /// 阶段自检项 [{ "id": "...", "label": "..." }]，由教师在课程/项目阶段配置中维护
+  selfCheckItems  Json?
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  works           StageWork[]
+  posts           DiscussionPost[]
+  interventions   TeacherIntervention[]
+}
+
+model Group {
+  id              String             @id @default(cuid())
+  name            String
+  /// 创建时选填的研究方向
+  researchDirection String?
+  projectId       String
+  maxMembers      Int                @default(5)
+  lastActivityAt  DateTime?
+  projectCompletedAt DateTime?
+  healthStatus    GroupHealthStatus  @default(HEALTHY)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  project         Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  memberships     GroupMembership[]
+  applications    GroupApplication[]
+  posts           DiscussionPost[]
+  stageWorks      StageWork[]
+  stageComments   StageWorkComment[]
+  interventions   TeacherIntervention[]
+}
+
+model StageWork {
+  id            String          @id @default(cuid())
+  projectId     String
+  groupId       String
+  stageId       String
+  status        StageWorkStatus @default(NOT_STARTED)
+  draftContent  String          @default("")
+  publicContent String?
+  attachmentUrl String?
+  attachmentName String?
+  isPublished   Boolean         @default(false)
+  publishedAt   DateTime?
+  completedAt   DateTime?
+  /// 学生最近一次点击「保存草稿」（含同接口的 save 动作）的时间
+  lastDraftSavedAt DateTime?
+  /// 学生自检勾选与备注 { "checkedIds": string[], "note"?: string }
+  selfCheckJson   Json?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  group         Group           @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  stage         ProjectStage    @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  snapshots     StageWorkSnapshot[]
+  comments      StageWorkComment[]
+  likes         StageWorkLike[]
+
+  @@unique([groupId, stageId])
+  @@index([projectId, stageId])
+  @@index([projectId, isPublished])
+}
+
+model StageWorkSnapshot {
+  id          String    @id @default(cuid())
+  stageWorkId String
+  content     String
+  createdById String
+  createdAt   DateTime  @default(now())
+  stageWork   StageWork @relation(fields: [stageWorkId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+}
+
+model StageWorkLike {
+  id          String    @id @default(cuid())
+  stageWorkId String
+  userId      String
+  createdAt   DateTime  @default(now())
+  stageWork   StageWork @relation(fields: [stageWorkId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([stageWorkId, userId])
+}
+
+model StageWorkComment {
+  id          String     @id @default(cuid())
+  stageWorkId String
+  authorId    String
+  groupId     String?
+  parentId    String?
+  content     String
+  attachmentUrl String?
+  attachmentName String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  stageWork   StageWork  @relation(fields: [stageWorkId], references: [id], onDelete: Cascade)
+  author      User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  group       Group?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  parent      StageWorkComment? @relation("StageWorkCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     StageWorkComment[] @relation("StageWorkCommentReplies")
+  likes       StageWorkCommentLike[]
+
+  @@index([stageWorkId, createdAt])
+}
+
+model StageWorkCommentLike {
+  id        String           @id @default(cuid())
+  commentId String
+  userId    String
+  createdAt DateTime         @default(now())
+  comment   StageWorkComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model TeacherIntervention {
+  id             String   @id @default(cuid())
+  projectId      String
+  groupId        String
+  stageId        String?
+  teacherId      String
+  content        String
+  linkUrl        String?
+  attachmentUrl  String?
+  attachmentName String?
+  createdAt      DateTime @default(now())
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  group          Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  stage          ProjectStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  teacher        User     @relation("TeacherInterventionAuthor", fields: [teacherId], references: [id], onDelete: Cascade)
+  notifications  Notification[]
+
+  @@index([projectId, groupId, createdAt])
+}
+
+model Notification {
+  id             String           @id @default(cuid())
+  userId         String
+  type           NotificationType
+  title          String
+  message        String
+  source         String?
+  projectId      String?
+  groupId        String?
+  stageId        String?
+  interventionId String?
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  intervention   TeacherIntervention? @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model GroupMembership {
+  id        String   @id @default(cuid())
+  groupId   String
+  projectId String
+  userId    String
+  isLeader  Boolean  @default(false)
+  joinedAt  DateTime @default(now())
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@unique([projectId, userId])
+}
+
+model GroupApplication {
+  id        String                 @id @default(cuid())
+  groupId   String
+  projectId String
+  userId    String
+  status    GroupApplicationStatus @default(PENDING)
+  createdAt DateTime               @default(now())
+  group     Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  project   Project                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@unique([projectId, userId])
+}
+
+model Announcement {
+  id         String   @id @default(cuid())
+  courseId   String
+  authorId   String
+  title      String
+  content    String
+  isPinned   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author     User     @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reads      AnnouncementRead[]
+}
+
+model AnnouncementRead {
+  id              String       @id @default(cuid())
+  userId          String
+  announcementId  String
+  readAt          DateTime     @default(now())
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcement    Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, announcementId])
+}
+
+model DiscussionPost {
+  id         String            @id @default(cuid())
+  projectId  String
+  groupId    String?
+  stageId    String?
+  authorId   String
+  title      String?
+  content    String
+  attachmentUrl String?
+  attachmentName String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  group      Group?            @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  stage      ProjectStage?      @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  author     User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  replies    DiscussionReply[]
+  likes      DiscussionPostLike[]
+}
+
+model DiscussionReply {
+  id        String         @id @default(cuid())
+  postId    String
+  authorId  String
+  content   String
+  attachmentUrl String?
+  attachmentName String?
+  createdAt DateTime       @default(now())
+  post      DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes     DiscussionReplyLike[]
+}
+
+model DiscussionPostLike {
+  id        String         @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime       @default(now())
+  post      DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model DiscussionReplyLike {
+  id        String          @id @default(cuid())
+  replyId   String
+  userId    String
+  createdAt DateTime        @default(now())
+  reply     DiscussionReply @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([replyId, userId])
+}
+
+model LectureFile {
+  id            String   @id @default(cuid())
+  courseId      String
+  fileName      String
+  originalName  String
+  filePath      String
+  mimeType      String
+  size          Int
+  extractedText String?
+  uploadedById  String
+  createdAt     DateTime @default(now())
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  uploadedBy    User     @relation("LectureFileUploader", fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+}
+
+model AITutorMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  stageId   String
+  roleKey   String   @default("pm")
+  msgRole   String
+  content   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, projectId, stageId, roleKey])
+  @@index([createdAt])
+}
