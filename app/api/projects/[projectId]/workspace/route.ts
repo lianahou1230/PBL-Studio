@@ -26,37 +26,26 @@ export async function GET(_: Request, context: { params: Promise<{ projectId: st
   const group = membership?.group
   if (!group) return fail("Student team workspace not available", 403)
 
-  const works = await Promise.all(
-    project.stages.map((stage) =>
-      prisma.stageWork.upsert({
-        where: {
-          groupId_stageId: {
-            groupId: group.id,
-            stageId: stage.id,
-          },
+  const works = await prisma.stageWork.findMany({
+    where: {
+      projectId,
+      groupId: group.id,
+    },
+    include: {
+      likes: {
+        where: { userId: user.id },
+        select: { id: true },
+      },
+      _count: {
+        select: {
+          likes: true,
+          comments: true,
+          snapshots: true,
         },
-        create: {
-          projectId,
-          groupId: group.id,
-          stageId: stage.id,
-        },
-        update: {},
-        include: {
-          likes: {
-            where: { userId: user.id },
-            select: { id: true },
-          },
-          _count: {
-            select: {
-              likes: true,
-              comments: true,
-              snapshots: true,
-            },
-          },
-        },
-      }),
-    ),
-  )
+      },
+    },
+  })
+  const worksByStageId = new Map(works.map((work) => [work.stageId, work]))
 
   const posts = await prisma.discussionPost.findMany({
     where: {
@@ -115,7 +104,7 @@ export async function GET(_: Request, context: { params: Promise<{ projectId: st
       })),
     },
     stages: project.stages.map((stage) => {
-      const work = works.find((item) => item.stageId === stage.id)
+      const work = worksByStageId.get(stage.id)
       return {
         id: stage.id,
         name: stage.name,
