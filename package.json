@@ -10,6 +10,16 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:report": "playwright show-report",
+    "testdata:students": "tsx scripts/create-test-students.ts",
+    "scenario:main:base": "tsx scripts/pbl-scenario/generate-main-base.ts",
+    "scenario:main:base:validate": "tsx scripts/pbl-scenario/validate-main-base.ts",
+    "scenario:main:activity": "tsx scripts/pbl-scenario/generate-main-activity.ts",
+    "scenario:main:activity:validate": "tsx scripts/pbl-scenario/validate-main-activity.ts",
+    "performance:students": "tsx scripts/run-student-performance.ts",
+    "performance:students:production": "tsx scripts/run-student-performance-production.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts"
@@ -69,6 +79,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4.2.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22",

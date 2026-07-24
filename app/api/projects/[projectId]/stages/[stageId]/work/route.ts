@@ -1,4 +1,4 @@
-import { StageWorkStatus } from "@prisma/client"
+import { Prisma, StageWorkStatus } from "@prisma/client"
 import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { fail, ok } from "@/lib/http"
@@ -33,7 +33,7 @@ function mapWorkResponse(work: {
   completedAt: Date | null
   updatedAt: Date
   lastDraftSavedAt: Date | null
-  selfCheckJson: unknown
+  selfCheckJson: Prisma.JsonValue | null
   likes: Array<{ id: string }>
   _count: { likes: number; comments: number; snapshots: number }
 }) {
@@ -57,6 +57,19 @@ function mapWorkResponse(work: {
   }
 }
 
+function sameSelfCheckState(
+  left: { checkedIds: string[]; note: string },
+  right: { checkedIds: string[]; note: string },
+) {
+  const leftIds = [...new Set(left.checkedIds)].sort()
+  const rightIds = [...new Set(right.checkedIds)].sort()
+  return (
+    left.note.trim() === right.note.trim() &&
+    leftIds.length === rightIds.length &&
+    leftIds.every((id, index) => id === rightIds[index])
+  )
+}
+
 export async function PATCH(request: Request, context: { params: Promise<{ projectId: string; stageId: string }> }) {
   const user = await requireAuth()
   if (!user) return fail("Not signed in", 401)
@@ -76,29 +89,30 @@ export async function PATCH(request: Request, context: { params: Promise<{ proje
   const membership = await getMyProjectMembership(projectId, user.id)
   if (!membership) return fail("Join a team to edit workspace content", 403)
 
-  const existing = await prisma.stageWork.upsert({
+  const existing = await prisma.stageWork.findUnique({
     where: { groupId_stageId: { groupId: membership.groupId, stageId } },
-    create: {
-      projectId,
-      groupId: membership.groupId,
-      stageId,
+    include: {
+      likes: { where: { userId: user.id }, select: { id: true } },
+      _count: { select: { likes: true, comments: true, snapshots: true } },
     },
-    update: {},
   })
 
-  const nextDraft = parsed.data.draftContent ?? existing.draftContent
+  const nextDraft = parsed.data.draftContent ?? existing?.draftContent ?? ""
   if ((parsed.data.action === "publish" || parsed.data.action === "complete") && !nextDraft.trim()) {
     return fail("Add stage content before publishing or marking complete", 400)
+  }
+  if (parsed.data.action === "unpublish" && !existing) {
+    return fail("Stage work not found", 404)
   }
 
   const hasAttachmentPayload =
     parsed.data.attachmentUrl !== undefined || parsed.data.attachmentName !== undefined
   const nextAttachmentUrl = hasAttachmentPayload
     ? (parsed.data.attachmentUrl ?? null)
-    : existing.attachmentUrl
+    : (existing?.attachmentUrl ?? null)
   const nextAttachmentName = hasAttachmentPayload
     ? (parsed.data.attachmentName ?? null)
-    : existing.attachmentName
+    : (existing?.attachmentName ?? null)
   const attachmentFragment = hasAttachmentPayload
     ? {
         attachmentUrl: nextAttachmentUrl,
@@ -106,36 +120,68 @@ export async function PATCH(request: Request, context: { params: Promise<{ proje
       }
     : {}
 
-  const selfCheckFragment =
-    parsed.data.selfCheck !== undefined
-      ? {
-          selfCheckJson: toSelfCheckJson({
-            checkedIds: parsed.data.selfCheck.checkedIds,
-            note: parsed.data.selfCheck.note ?? "",
-          }),
+  const existingSelfCheck = parseSelfCheckState(existing?.selfCheckJson)
+  const nextSelfCheck =
+    parsed.data.selfCheck === undefined
+      ? existingSelfCheck
+      : {
+          checkedIds: [...new Set(parsed.data.selfCheck.checkedIds)].sort(),
+          note: (parsed.data.selfCheck.note ?? "").trim(),
         }
-      : {}
+  const selfCheckFragment =
+    parsed.data.selfCheck === undefined
+      ? {}
+      : { selfCheckJson: toSelfCheckJson(nextSelfCheck) }
 
   const attachmentChanged =
-    nextAttachmentUrl !== existing.attachmentUrl || nextAttachmentName !== existing.attachmentName
-  const draftChanged = nextDraft !== existing.draftContent || attachmentChanged
-  const selfCheckChanged = parsed.data.selfCheck !== undefined
+    nextAttachmentUrl !== (existing?.attachmentUrl ?? null) ||
+    nextAttachmentName !== (existing?.attachmentName ?? null)
+  const draftChanged =
+    nextDraft !== (existing?.draftContent ?? "") || attachmentChanged
+  const selfCheckChanged =
+    parsed.data.selfCheck !== undefined &&
+    !sameSelfCheckState(existingSelfCheck, nextSelfCheck)
+  const publishChanged =
+    parsed.data.action === "publish" &&
+    (!existing?.isPublished ||
+      existing.publicContent !== nextDraft ||
+      draftChanged ||
+      selfCheckChanged)
+  const unpublishChanged =
+    parsed.data.action === "unpublish" &&
+    (Boolean(existing?.isPublished) || selfCheckChanged)
+  const completeChanged =
+    parsed.data.action === "complete" &&
+    (!existing ||
+      existing.status !== StageWorkStatus.COMPLETED ||
+      existing.completedAt === null ||
+      (existing.isPublished && existing.publicContent !== nextDraft) ||
+      draftChanged ||
+      selfCheckChanged)
+  const saveChanged =
+    parsed.data.action === "save" && (draftChanged || selfCheckChanged)
+  const actionChanged =
+    saveChanged || publishChanged || unpublishChanged || completeChanged
+
+  if (!actionChanged) {
+    if (!existing) return fail("Change the draft before saving", 400)
+    return ok({ work: mapWorkResponse(existing) })
+  }
+
   const shouldSnapshot =
     parsed.data.action === "publish" ||
     parsed.data.action === "complete" ||
     (parsed.data.action === "save" && draftChanged)
-  const bumpGroup =
-    parsed.data.action === "publish" ||
-    parsed.data.action === "complete" ||
-    (parsed.data.action === "save" && (draftChanged || selfCheckChanged)) ||
-    (parsed.data.action === "unpublish" && selfCheckChanged)
 
   const work = await prisma.$transaction(async (tx) => {
     const data =
       parsed.data.action === "save"
         ? {
             draftContent: nextDraft,
-            status: existing.status === StageWorkStatus.COMPLETED ? StageWorkStatus.COMPLETED : StageWorkStatus.IN_PROGRESS,
+            status:
+              existing?.status === StageWorkStatus.COMPLETED
+                ? StageWorkStatus.COMPLETED
+                : StageWorkStatus.IN_PROGRESS,
             ...(parsed.data.recordDraftSave ? { lastDraftSavedAt: new Date() } : {}),
             ...attachmentFragment,
             ...selfCheckFragment,
@@ -146,7 +192,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ proje
               publicContent: nextDraft,
               isPublished: true,
               publishedAt: new Date(),
-              status: existing.status === StageWorkStatus.COMPLETED ? StageWorkStatus.COMPLETED : StageWorkStatus.IN_PROGRESS,
+              status:
+                existing?.status === StageWorkStatus.COMPLETED
+                  ? StageWorkStatus.COMPLETED
+                  : StageWorkStatus.IN_PROGRESS,
               ...attachmentFragment,
               ...selfCheckFragment,
             }
@@ -158,21 +207,34 @@ export async function PATCH(request: Request, context: { params: Promise<{ proje
               }
             : {
                 draftContent: nextDraft,
-                publicContent: existing.isPublished ? nextDraft : existing.publicContent,
+                publicContent: existing?.isPublished
+                  ? nextDraft
+                  : (existing?.publicContent ?? null),
                 status: StageWorkStatus.COMPLETED,
-                completedAt: existing.completedAt ?? new Date(),
+                completedAt: existing?.completedAt ?? new Date(),
                 ...attachmentFragment,
                 ...selfCheckFragment,
               }
 
-    const updated = await tx.stageWork.update({
-      where: { id: existing.id },
-      data,
-      include: {
-        likes: { where: { userId: user.id }, select: { id: true } },
-        _count: { select: { likes: true, comments: true, snapshots: true } },
-      },
-    })
+    const include = {
+      likes: { where: { userId: user.id }, select: { id: true } },
+      _count: { select: { likes: true, comments: true, snapshots: true } },
+    } as const
+    const updated = existing
+      ? await tx.stageWork.update({
+          where: { id: existing.id },
+          data,
+          include,
+        })
+      : await tx.stageWork.create({
+          data: {
+            projectId,
+            groupId: membership.groupId,
+            stageId,
+            ...data,
+          },
+          include,
+        })
 
     if (shouldSnapshot) {
       await tx.stageWorkSnapshot.create({
@@ -183,12 +245,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ proje
         },
       })
     }
-    if (bumpGroup) {
-      await tx.group.update({
-        where: { id: membership.groupId },
-        data: { lastActivityAt: new Date() },
-      })
-    }
+    await tx.group.update({
+      where: { id: membership.groupId },
+      data: { lastActivityAt: new Date() },
+    })
 
     return updated
   })
