@@ -11,9 +11,10 @@ const createSchema = z.object({
   maxMembers: z.number().int().min(2).max(20).optional(),
 })
 
-function computeGroupHealth(lastActivityAt: Date | null, updatedAt: Date): GroupHealthStatus {
-  const ref = lastActivityAt ?? updatedAt
-  const days = (Date.now() - ref.getTime()) / 86_400_000
+function computeGroupHealth(lastActivityAt: Date | null): GroupHealthStatus {
+  // Match teacher update-status semantics: null activity is not "healthy via updatedAt".
+  if (!lastActivityAt) return GroupHealthStatus.AT_RISK
+  const days = (Date.now() - lastActivityAt.getTime()) / 86_400_000
   if (days <= 3) return GroupHealthStatus.HEALTHY
   if (days <= 14) return GroupHealthStatus.WATCH
   return GroupHealthStatus.AT_RISK
@@ -78,7 +79,7 @@ export async function GET(_: Request, context: { params: Promise<{ projectId: st
       if (st === GroupApplicationStatus.PENDING) userStatus = "pending"
       else if (st === GroupApplicationStatus.REJECTED) userStatus = "rejected"
     }
-    const health = computeGroupHealth(group.lastActivityAt, group.updatedAt)
+    const health = computeGroupHealth(group.lastActivityAt)
 
     let pendingApplications: { userId: string; name: string }[] = []
     if (user.role === "STUDENT") {
