@@ -4,9 +4,54 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 export type AuthorRole = "STUDENT" | "TEACHER"
+export type AiTutorRole = "pm" | "pj" | "tech"
 
 export function isTeacherAuthor(role: AuthorRole) {
   return role === "TEACHER"
+}
+
+export function getAiRoleLabel(aiRole: string | null | undefined) {
+  if (aiRole === "pm") return "AI · PM"
+  if (aiRole === "pj") return "AI · PjM"
+  if (aiRole === "tech") return "AI · Tech"
+  return null
+}
+
+export function getAiRoleCardClass(aiRole: string | null | undefined) {
+  if (aiRole === "pm") return "border-amber-300 bg-amber-50/50"
+  if (aiRole === "pj") return "border-blue-300 bg-blue-50/50"
+  if (aiRole === "tech") return "border-emerald-300 bg-emerald-50/50"
+  return null
+}
+
+export function AiTutorBadge({
+  aiRole,
+  size = "sm",
+  className,
+}: {
+  aiRole: string | null | undefined
+  size?: "sm" | "md"
+  className?: string
+}) {
+  const label = getAiRoleLabel(aiRole)
+  if (!label || !aiRole) return null
+
+  return (
+    <Badge
+      className={cn(
+        "border-0 gap-0.5 hover:opacity-100",
+        size === "sm" ? "text-[10px] h-4 px-1" : "text-xs h-5 px-1.5",
+        aiRole === "pm"
+          ? "bg-amber-500 text-white hover:bg-amber-500"
+          : aiRole === "pj"
+            ? "bg-blue-500 text-white hover:bg-blue-500"
+            : "bg-emerald-500 text-white hover:bg-emerald-500",
+        className,
+      )}
+    >
+      {label}
+    </Badge>
+  )
 }
 
 export function discussionCardClass(isTeacher: boolean) {

@@ -705,14 +705,14 @@ export function CourseHome({ courseId, onBack, onProjectClick }: CourseHomeProps
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent
-          className="max-w-5xl h-[80vh] p-0 gap-0 overflow-hidden"
+          className="flex max-w-5xl h-[80vh] flex-col p-0 gap-0 overflow-hidden"
           suppressHydrationWarning
         >
           <DialogDescription className="sr-only">
             Course announcement details
           </DialogDescription>
-          <div className="flex h-full" suppressHydrationWarning>
-            <div className="w-[35%] flex flex-col border-r border-border bg-muted/20" suppressHydrationWarning>
+          <div className="flex h-full min-h-0 min-w-0" suppressHydrationWarning>
+            <div className="flex w-[35%] shrink-0 flex-col border-r border-border bg-muted/20" suppressHydrationWarning>
               <DialogHeader className="px-4 py-3 border-b border-border shrink-0" suppressHydrationWarning>
                 <DialogTitle className="flex items-center gap-2 text-base" suppressHydrationWarning>
                   <Megaphone className="size-4 text-primary" />
@@ -733,47 +733,47 @@ export function CourseHome({ courseId, onBack, onProjectClick }: CourseHomeProps
               </div>
             </div>
 
-            <div className="w-[65%] flex flex-col" suppressHydrationWarning>
+            <div className="flex min-w-0 flex-1 flex-col" suppressHydrationWarning>
               {selectedAnnouncement ? (
                 <>
-                  <div className="px-6 py-4 border-b border-border shrink-0" suppressHydrationWarning>
-                    <div className="flex items-center gap-2 mb-2" suppressHydrationWarning>
+                  <div className="shrink-0 border-b border-border px-6 py-4 pr-12" suppressHydrationWarning>
+                    <div className="mb-2 flex items-center gap-2" suppressHydrationWarning>
                       {selectedAnnouncement.isPinned && (
                         <Badge
                           variant="secondary"
-                          className="text-[10px] h-5 px-1.5 bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-400"
+                          className="h-5 bg-amber-100 px-1.5 text-[10px] text-amber-700 dark:bg-amber-900/50 dark:text-amber-400"
                           suppressHydrationWarning
                         >
-                          <Pin className="size-2.5 mr-0.5" />
+                          <Pin className="mr-0.5 size-2.5" />
                           <span suppressHydrationWarning>Pinned</span>
                         </Badge>
                       )}
                     </div>
-                    <h2 className="text-xl font-bold text-foreground mb-3" suppressHydrationWarning>
+                    <h2 className="mb-3 break-words text-xl font-bold text-foreground" suppressHydrationWarning>
                       {selectedAnnouncement.title}
                     </h2>
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground" suppressHydrationWarning>
+                    <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground" suppressHydrationWarning>
                       <div className="flex items-center gap-1.5" suppressHydrationWarning>
-                        <User className="size-3.5" />
+                        <User className="size-3.5 shrink-0" />
                         <span suppressHydrationWarning>{course.teacher}</span>
                       </div>
                       <div className="flex items-center gap-1.5" suppressHydrationWarning>
-                        <Calendar className="size-3.5" />
+                        <Calendar className="size-3.5 shrink-0" />
                         <span suppressHydrationWarning>{selectedAnnouncement.time}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto p-6" suppressHydrationWarning>
-                    <div className="prose prose-sm max-w-none" suppressHydrationWarning>
-                      <p className="text-foreground leading-relaxed whitespace-pre-wrap" suppressHydrationWarning>
+                  <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6" suppressHydrationWarning>
+                    <div className="prose prose-sm max-w-none break-words" suppressHydrationWarning>
+                      <p className="break-words whitespace-pre-wrap leading-relaxed text-foreground" suppressHydrationWarning>
                         {selectedAnnouncement.content}
                       </p>
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="flex-1 flex items-center justify-center text-muted-foreground" suppressHydrationWarning>
+                <div className="flex flex-1 items-center justify-center text-muted-foreground" suppressHydrationWarning>
                   <p suppressHydrationWarning>Select an announcement on the left to view details</p>
                 </div>
               )}

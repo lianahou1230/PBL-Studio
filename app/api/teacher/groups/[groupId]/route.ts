@@ -111,6 +111,7 @@ export async function GET(_: Request, context: { params: Promise<{ groupId: stri
           id: reply.id,
           author: reply.author.name,
           authorRole: reply.author.role,
+          aiRole: reply.aiRole ?? null,
           content: reply.content,
           attachmentUrl: reply.attachmentUrl,
           attachmentName: reply.attachmentName,

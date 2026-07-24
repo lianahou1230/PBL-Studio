@@ -17,6 +17,7 @@ import { AttachmentLink } from "@/components/shared/attachment-link"
 import { MentionText } from "@/components/shared/mention-text"
 import { ReplyComposer } from "@/components/shared/reply-composer"
 import {
+  AiTutorBadge,
   GroupOrTeacherBadge,
   MessageAuthorAvatar,
   TeacherBadge,
@@ -24,6 +25,8 @@ import {
   crossGroupRowClass,
   discussionCardClass,
   discussionReplyCardClass,
+  getAiRoleCardClass,
+  getAiRoleLabel,
   isTeacherAuthor,
 } from "@/components/shared/teacher-message"
 import { cn } from "@/lib/utils"
@@ -522,11 +525,18 @@ export function GroupDetailTeacher({
                           </div>
                           {(item.replies.length > 0 || replyingTo === item.id) && (
                             <div className="ml-4 mt-2 space-y-2 border-l pl-4">
-                              {item.replies.map((reply) => (
-                                <div key={reply.id} className={cn("rounded-lg border p-3", discussionReplyCardClass(isTeacherAuthor(reply.authorRole)))}>
+                              {item.replies.map((reply) => {
+                                const aiRoleLabel = getAiRoleLabel(reply.aiRole)
+                                const aiRoleColor = getAiRoleCardClass(reply.aiRole)
+                                return (
+                                <div key={reply.id} className={cn("rounded-lg border p-3", aiRoleColor || discussionReplyCardClass(isTeacherAuthor(reply.authorRole)))}>
                                   <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                    {isTeacherAuthor(reply.authorRole) && <TeacherBadge size="sm" />}
-                                    <span className="text-xs font-medium">{reply.author}</span>
+                                    {aiRoleLabel ? (
+                                      <AiTutorBadge aiRole={reply.aiRole} />
+                                    ) : isTeacherAuthor(reply.authorRole) ? (
+                                      <TeacherBadge size="sm" />
+                                    ) : null}
+                                    <span className="text-xs font-medium">{aiRoleLabel ? "AI Tutor" : reply.author}</span>
                                     <span className="text-[10px] text-muted-foreground">{reply.time}</span>
                                   </div>
                                   <MentionText content={reply.content} className="text-sm" />
@@ -534,7 +544,7 @@ export function GroupDetailTeacher({
                                     <AttachmentLink url={reply.attachmentUrl} name={reply.attachmentName} />
                                   )}
                                 </div>
-                              ))}
+                              )})}
                               {replyingTo === item.id && (
                                 <ReplyComposer
                                   value={replyContent}

@@ -31,6 +31,7 @@ import { AttachmentLink } from "@/components/shared/attachment-link"
 import { MentionText } from "@/components/shared/mention-text"
 import { ReplyComposer } from "@/components/shared/reply-composer"
 import {
+  AiTutorBadge,
   GroupOrTeacherBadge,
   MessageAuthorAvatar,
   TeacherBadge,
@@ -38,6 +39,8 @@ import {
   crossGroupRowClass,
   discussionCardClass,
   discussionReplyCardClass,
+  getAiRoleCardClass,
+  getAiRoleLabel,
   isTeacherAuthor,
 } from "@/components/shared/teacher-message"
 import { insertTeacherMention, TEACHER_MENTION_TOKEN } from "@/lib/mention-teacher"
@@ -658,23 +661,15 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                         {(discussion.replies.length > 0 || replyingTo === discussion.id) && (
                           <div className="ml-4 mt-2 space-y-2 border-l pl-4">
                             {discussion.replies.map((reply) => {
-                              const aiRoleColor = reply.aiRole === "pm" ? "border-amber-300 bg-amber-50/50" :
-                                reply.aiRole === "pj" ? "border-blue-300 bg-blue-50/50" :
-                                reply.aiRole === "tech" ? "border-emerald-300 bg-emerald-50/50" : null
-                              const aiRoleLabel = reply.aiRole === "pm" ? "AI · PM" :
-                                reply.aiRole === "pj" ? "AI · PjM" :
-                                reply.aiRole === "tech" ? "AI · Tech" : null
+                              const aiRoleLabel = getAiRoleLabel(reply.aiRole)
+                              const aiRoleColor = getAiRoleCardClass(reply.aiRole)
                               return (
                               <div key={reply.id} className={cn("rounded-lg border p-3",
                                 aiRoleColor || discussionReplyCardClass(isTeacherAuthor(reply.authorRole))
                               )}>
                                 <div className="flex items-center gap-2 mb-1 flex-wrap">
                                   {aiRoleLabel ? (
-                                    <Badge className={cn("text-[10px] h-4 px-1 gap-0.5 border-0",
-                                      reply.aiRole === "pm" ? "bg-amber-500 text-white" :
-                                      reply.aiRole === "pj" ? "bg-blue-500 text-white" :
-                                      "bg-emerald-500 text-white"
-                                    )}>{aiRoleLabel}</Badge>
+                                    <AiTutorBadge aiRole={reply.aiRole} />
                                   ) : isTeacherAuthor(reply.authorRole) ? (
                                     <TeacherBadge size="sm" />
                                   ) : null}
