@@ -102,6 +102,17 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
   const [savingSelfCheck, setSavingSelfCheck] = useState(false)
   const [isProjectCompleted, setIsProjectCompleted] = useState(false)
   const [completingProject, setCompletingProject] = useState(false)
+  const [draftBaseline, setDraftBaseline] = useState({
+    stageId: "",
+    draftContent: "",
+    attachmentUrl: null as string | null,
+    attachmentName: null as string | null,
+  })
+  const [selfCheckBaseline, setSelfCheckBaseline] = useState({
+    stageId: "",
+    checkedIds: [] as string[],
+    note: "",
+  })
 
   const activeStage = useMemo(
     () => stages.find((stage) => stage.id === activeStageId) ?? stages[0],
@@ -112,6 +123,18 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
   const activeInterventions = interventions.filter((item) => item.stageId === activeStage?.id)
   const canCompleteProject =
     !isProjectCompleted && stages.length > 0 && stages.every((stage) => stage.work?.status === "completed")
+  const draftChanged =
+    draftBaseline.stageId === activeStage?.id &&
+    (draftContent !== draftBaseline.draftContent ||
+      (conclusionAttachment?.url ?? null) !== draftBaseline.attachmentUrl ||
+      (conclusionAttachment?.name ?? null) !== draftBaseline.attachmentName)
+  const checkedSelfIdsKey = [...checkedSelfIds].sort().join("\u0000")
+  const selfCheckChanged =
+    selfCheckBaseline.stageId === activeStage?.id &&
+    (checkedSelfIdsKey !==
+      [...selfCheckBaseline.checkedIds].sort().join("\u0000") ||
+      selfCheckNote.trim() !== selfCheckBaseline.note)
+  const hasStageWorkChanges = draftChanged || selfCheckChanged
 
   const loadWorkspace = async () => {
     setLoading(true)
@@ -141,19 +164,42 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
   }, [projectId, initialStageId])
 
   useEffect(() => {
-    setDraftContent(activeWork?.draftContent ?? "")
+    const nextDraftContent = activeWork?.draftContent ?? ""
+    const nextAttachmentUrl = activeWork?.attachmentUrl ?? null
+    const nextAttachmentName = activeWork?.attachmentName ?? null
+    setDraftContent(nextDraftContent)
     setConclusionAttachment(
-      activeWork?.attachmentUrl
-        ? { url: activeWork.attachmentUrl, name: activeWork.attachmentName || "Attachment" }
+      nextAttachmentUrl
+        ? { url: nextAttachmentUrl, name: nextAttachmentName || "Attachment" }
         : null,
     )
-  }, [activeWork?.id, activeWork?.draftContent, activeWork?.attachmentUrl, activeWork?.attachmentName])
+    setDraftBaseline({
+      stageId: activeStage?.id ?? "",
+      draftContent: nextDraftContent,
+      attachmentUrl: nextAttachmentUrl,
+      attachmentName: nextAttachmentName,
+    })
+  }, [
+    activeStage?.id,
+    activeWork?.id,
+    activeWork?.updatedAt,
+    activeWork?.draftContent,
+    activeWork?.attachmentUrl,
+    activeWork?.attachmentName,
+  ])
 
   useEffect(() => {
     const sc = activeWork?.selfCheck
-    setSelfCheckNote(sc?.note ?? "")
-    setCheckedSelfIds(new Set(sc?.checkedIds ?? []))
-  }, [activeWork?.id, activeStage?.id])
+    const nextNote = (sc?.note ?? "").trim()
+    const nextCheckedIds = [...new Set(sc?.checkedIds ?? [])].sort()
+    setSelfCheckNote(nextNote)
+    setCheckedSelfIds(new Set(nextCheckedIds))
+    setSelfCheckBaseline({
+      stageId: activeStage?.id ?? "",
+      checkedIds: nextCheckedIds,
+      note: nextNote,
+    })
+  }, [activeWork?.id, activeWork?.updatedAt, activeStage?.id])
 
   const loadPublishedDetail = async () => {
     if (!activeWork?.isPublished) {
@@ -185,7 +231,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
   })
 
   const handleSaveSelfCheckOnly = async () => {
-    if (!activeStage || !activeWork || activeStage.selfCheckItems.length === 0) return
+    if (!activeStage || activeStage.selfCheckItems.length === 0 || !selfCheckChanged) return
     setSavingSelfCheck(true)
     try {
       const data = await updateStageWork(projectId, activeStage.id, {
@@ -233,6 +279,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
 
   const handleStageAction = async (action: "save" | "publish" | "unpublish" | "complete") => {
     if (!activeStage) return
+    if (action === "save" && !hasStageWorkChanges) return
     setSavingAction(action)
     try {
       const payload: Parameters<typeof updateStageWork>[2] = {
@@ -402,7 +449,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
     return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">Loading workspace...</div>
   }
 
-  if (!activeStage || !activeWork || !team) {
+  if (!activeStage || !team) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-muted-foreground">No stages available. Join a team first.</p>
@@ -442,7 +489,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
             >
               <div className="font-medium mb-2 text-foreground">{stage.name}</div>
               <div className="flex items-center gap-2 flex-wrap">
-                {stage.work ? statusBadge(stage.work.status) : null}
+                {statusBadge(stage.work?.status ?? "not_started")}
                 <span className="text-xs text-muted-foreground flex items-center gap-0.5">
                   <ThumbsUp className="size-3" />
                   {stage.work?.likes ?? 0}
@@ -505,7 +552,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
             />
           ) : null}
 
-          {activeStage.selfCheckItems.length > 0 && activeWork ? (
+          {activeStage.selfCheckItems.length > 0 ? (
             <Card>
               <CardHeader className="pb-3 border-b border-border/50">
                 <CardTitle className="text-base flex items-center gap-2">
@@ -550,7 +597,14 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                   />
                 </div>
                 <div className="flex justify-end">
-                  <Button type="button" variant="secondary" size="sm" className="gap-1.5" disabled={savingSelfCheck} onClick={() => void handleSaveSelfCheckOnly()}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="gap-1.5"
+                    disabled={savingSelfCheck || !selfCheckChanged}
+                    onClick={() => void handleSaveSelfCheckOnly()}
+                  >
                     {savingSelfCheck ? "Saving…" : "Save checklist"}
                   </Button>
                 </div>
@@ -779,7 +833,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                   <FileEdit className="size-4 text-primary" />
                   Stage deliverable
                 </CardTitle>
-                {activeWork.isPublished ? (
+                {activeWork?.isPublished ? (
                   <Badge className="bg-green-100 text-green-700 hover:bg-green-100">Published to showcase</Badge>
                 ) : (
                   <Badge variant="secondary">Draft — team only</Badge>
@@ -821,14 +875,14 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                   <Button
                     variant="outline"
                     className="gap-2"
-                    disabled={savingAction !== null || uploadingConclusionAttachment}
+                    disabled={savingAction !== null || uploadingConclusionAttachment || !hasStageWorkChanges}
                     onClick={() => handleStageAction("save")}
                   >
                     <Save className="size-4" />
                     {savingAction === "save" ? "Saving..." : "Save draft"}
-                    <span className="text-xs text-muted-foreground">Last: {activeWork.lastSavedText || "None"}</span>
+                    <span className="text-xs text-muted-foreground">Last: {activeWork?.lastSavedText || "None"}</span>
                   </Button>
-                  {activeWork.isPublished ? (
+                  {activeWork?.isPublished ? (
                     <>
                       <Button
                         className="gap-2"
@@ -860,7 +914,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                       savingAction !== null ||
                       uploadingConclusionAttachment ||
                       !draftContent.trim() ||
-                      activeWork.status === "completed"
+                      activeWork?.status === "completed"
                     }
                     onClick={() => handleStageAction("complete")}
                   >
@@ -868,9 +922,9 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                     Mark stage complete
                   </Button>
                 </div>
-                <Button variant={activeWork.isLiked ? "default" : "outline"} disabled={!activeWork.isPublished} onClick={handleToggleWorkLike} className="gap-2">
-                  <ThumbsUp className={`size-4 ${activeWork.isLiked ? "fill-current" : ""}`} />
-                  {activeWork.likes}
+                <Button variant={activeWork?.isLiked ? "default" : "outline"} disabled={!activeWork?.isPublished} onClick={handleToggleWorkLike} className="gap-2">
+                  <ThumbsUp className={`size-4 ${activeWork?.isLiked ? "fill-current" : ""}`} />
+                  {activeWork?.likes ?? 0}
                 </Button>
               </div>
             </CardContent>
@@ -892,7 +946,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              {!activeWork.isPublished ? (
+              {!activeWork?.isPublished ? (
                 <p className="text-sm text-muted-foreground text-center py-10">Publish your deliverable to receive peer comments here.</p>
               ) : !publishedDetail || publishedDetail.interactions.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-10">No peer comments yet.</p>

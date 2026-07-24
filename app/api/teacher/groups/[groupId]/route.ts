@@ -32,7 +32,7 @@ export async function GET(_: Request, context: { params: Promise<{ groupId: stri
       projectId: group.projectId,
       projectName: group.project.name,
       courseName: group.project.course.name,
-      lastActivityAt: lastActivityAt.toISOString(),
+      lastActivityAt: lastActivityAt?.toISOString() ?? null,
       updateStatus: status.status,
       updateStatusLabel: status.label,
       members: group.memberships.map((membership, index) => {

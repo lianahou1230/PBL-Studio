@@ -384,6 +384,7 @@ export type TeacherGroupDetailData = {
     projectId: string
     projectName: string
     courseName: string
+    lastActivityAt: string | null
     updateStatus: "normal" | "warning" | "danger"
     updateStatusLabel: string
     members: Array<{ id: string; name: string; email: string; isLeader: boolean; lastActive: string; isInactive: boolean }>

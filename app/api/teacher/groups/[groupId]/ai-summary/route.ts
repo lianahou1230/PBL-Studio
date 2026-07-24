@@ -55,7 +55,7 @@ function buildSummaryPrompt(group: NonNullable<Awaited<ReturnType<typeof getTeac
 - Progress: ${progress.completed}/${progress.total} stages completed (${progress.progressPercent}%)
 - Current stage: ${progress.currentStage}
 - Update status: ${status.status === "normal" ? "On track" : status.status === "warning" ? "Quiet" : "Needs attention"}
-- Last activity: ${toRelativeTime(lastActivityAt)}
+- Last activity: ${toRelativeTime(lastActivityAt) || "No updates yet"}
 
 ## Stage Details
 ${stageLines.join("\n")}

@@ -310,7 +310,7 @@ export function TeacherDashboard({
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-muted-foreground">
                               <span className="inline-flex items-center gap-1">
                                 <Clock className="size-3 shrink-0" />
-                                {item.time}
+                                {item.time || "No updates yet"}
                               </span>
                               <span className="text-muted-foreground/80">· {item.updateStatusLabel}</span>
                             </div>
