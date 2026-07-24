@@ -84,6 +84,34 @@ One paragraph — how is the team doing overall?
 Keep it concise — under 300 words total.`
 }
 
+// ─── GET: Load latest saved summary ──────────────────────────
+
+export async function GET(_: Request, context: { params: Promise<{ groupId: string }> }) {
+  const user = await requireRole(UserRole.TEACHER)
+  if (user === "forbidden") return fail("You don't have permission", 403)
+  if (!user) return fail("Not signed in", 401)
+
+  const { groupId } = await context.params
+
+  const latest = await prisma.aIGroupSummary.findFirst({
+    where: { groupId },
+    orderBy: { createdAt: "desc" },
+  })
+
+  if (!latest) return ok({ summary: null })
+
+  return ok({
+    summary: {
+      id: latest.id,
+      content: latest.content,
+      usage: latest.usage,
+      createdAt: latest.createdAt.toISOString(),
+    },
+  })
+}
+
+// ─── POST: Generate + save summary ───────────────────────────
+
 export async function POST(_: Request, context: { params: Promise<{ groupId: string }> }) {
   const user = await requireRole(UserRole.TEACHER)
   if (user === "forbidden") return fail("You don't have permission", 403)
@@ -118,11 +146,22 @@ export async function POST(_: Request, context: { params: Promise<{ groupId: str
 
   try {
     const result = await chatCompletion(messages, { temperature: 0.5, maxTokens: 1024 })
+
+    // Save to DB
+    const saved = await prisma.aIGroupSummary.create({
+      data: {
+        groupId,
+        content: result.content,
+        usage: result.usage as object,
+      },
+    })
+
     return ok({
       summary: {
-        content: result.content,
-        generatedAt: new Date().toISOString(),
-        usage: result.usage,
+        id: saved.id,
+        content: saved.content,
+        usage: saved.usage,
+        createdAt: saved.createdAt.toISOString(),
       },
     })
   } catch (error) {

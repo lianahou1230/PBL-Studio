@@ -32,6 +32,7 @@ import {
   createStageWorkComment,
   generateAIGroupSummary,
   getTeacherGroupDetail,
+  loadAIGroupSummary,
   replyToDiscussion,
   sendTeacherIntervention,
   toggleDiscussionLike,
@@ -102,6 +103,10 @@ export function GroupDetailTeacher({
 
   useEffect(() => {
     void loadData()
+    // Load saved AI summary
+    loadAIGroupSummary(groupId)
+      .then((res) => { if (res.summary) setAiSummary(res.summary) })
+      .catch(() => { /* no saved summary */ })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId])
 
@@ -352,11 +357,14 @@ export function GroupDetailTeacher({
               <CardContent className="space-y-4">
                 {/* AI Summary button */}
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">AI-powered insight</span>
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="size-3.5 text-violet-500" />
+                    <span className="text-xs font-medium text-violet-700">AI-powered insight</span>
+                  </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="gap-1.5"
+                    className="gap-1.5 h-7 text-xs border-violet-200 text-violet-700 hover:bg-violet-50 hover:border-violet-300 transition-all duration-200"
                     disabled={aiSummaryLoading}
                     onClick={async () => {
                       if (!data) return
@@ -374,9 +382,9 @@ export function GroupDetailTeacher({
                     suppressHydrationWarning
                   >
                     {aiSummaryLoading ? (
-                      <Loader2 className="size-4 animate-spin" />
+                      <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Bot className="size-4" />
+                      <Bot className="size-3.5" />
                     )}
                     <span suppressHydrationWarning>
                       {aiSummaryLoading ? "Analyzing..." : aiSummary ? "Regenerate" : "AI Summary"}
@@ -386,11 +394,11 @@ export function GroupDetailTeacher({
 
                 {/* AI Summary result */}
                 {aiSummary && (
-                  <div className="p-3 bg-white border border-border rounded-lg text-sm leading-relaxed whitespace-pre-wrap">
-                    {aiSummary.content}
-                    <div className="mt-2 text-[10px] text-muted-foreground text-right">
-                      Generated {new Date(aiSummary.generatedAt).toLocaleTimeString("en-US")}
-                      {aiSummary.usage ? ` · ${aiSummary.usage.totalTokens} tokens` : ""}
+                  <div className="relative rounded-xl p-4 bg-gradient-to-br from-violet-50/80 via-white to-indigo-50/80 border border-violet-300/70 shadow-sm">
+                    <div className="text-sm leading-relaxed whitespace-pre-wrap">{aiSummary.content}</div>
+                    <div className="mt-3 pt-2 border-t border-violet-100/60 flex items-center justify-between text-[10px] text-muted-foreground">
+                      <span className="flex items-center gap-1"><Sparkles className="size-3 text-violet-400" /> AI Generated</span>
+                      <span>{new Date(aiSummary.createdAt).toLocaleString("en-US")}{aiSummary.usage ? ` · ${aiSummary.usage.totalTokens} tokens` : ""}</span>
                     </div>
                   </div>
                 )}

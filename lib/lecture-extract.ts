@@ -1,10 +1,13 @@
 /**
  * Extract text content from lecture files for AI knowledge base.
- * Supports .txt, .md, and .docx formats.
+ * Supports .txt, .md, .docx, and .pdf formats.
  */
 
 import { readFileSync } from "fs"
+import { createRequire } from "module"
 import path from "path"
+
+const _require = createRequire(import.meta.url)
 
 const LECTURE_FILES_DIR = path.join(process.cwd(), "Lecture Files")
 
@@ -45,6 +48,16 @@ export async function extractText(filePath: string, mimeType: string): Promise<s
       const buffer = readFileSync(fullPath)
       const result = await mammoth.extractRawText({ buffer })
       return result.value.slice(0, MAX_TEXT_LENGTH)
+    }
+
+    if (
+      mimeType === "application/pdf" ||
+      path.extname(filePath).toLowerCase() === ".pdf"
+    ) {
+      const pdfParse = _require("pdf-parse")
+      const buffer = readFileSync(fullPath)
+      const data = await pdfParse(buffer)
+      return (data.text || "").slice(0, MAX_TEXT_LENGTH)
     }
 
     // Unsupported format — return null (file metadata still stored)

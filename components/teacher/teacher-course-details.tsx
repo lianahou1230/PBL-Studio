@@ -35,6 +35,7 @@ import { toast } from "sonner"
 import type { Prisma } from "@prisma/client"
 import { createTeacherAnnouncement, getTeacherCourseDetail, patchTeacherProjectStages, updateTeacherAnnouncementPin } from "@/lib/api-client"
 import { LectureFileManager } from "@/components/teacher/lecture-file-manager"
+import { ThinkingAnalysis } from "@/components/teacher/thinking-analysis"
 import { parseSelfCheckItems, type SelfCheckItem } from "@/lib/self-check"
 import {
   clearAnnouncementDraft,
@@ -634,6 +635,9 @@ export function TeacherCourseDetails({
 
           {/* Lecture Files (AI Knowledge Base) */}
           <LectureFileManager courseId={courseId} />
+
+          {/* Thinking Analysis (AI-powered student evaluation) */}
+          <ThinkingAnalysis courseId={courseId} />
 
           {/* Course Projects Section */}
           <section suppressHydrationWarning>

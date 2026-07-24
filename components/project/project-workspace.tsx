@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import {
   ArrowLeft,
   AtSign,
+  Lightbulb,
+  ListChecks,
+  Loader2,
+  Monitor,
   CheckCircle2,
   Circle,
   Clock,
@@ -12,7 +16,6 @@ import {
   ExternalLink,
   FileEdit,
   Link2,
-  ListChecks,
   MessageCircle,
   Paperclip,
   RefreshCw,
@@ -47,6 +50,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  chatWithAITutor,
   createProjectDiscussion,
   completeProject,
   createStageWorkComment,
@@ -82,6 +86,8 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
   const [conclusionAttachment, setConclusionAttachment] = useState<{ url: string; name: string } | null>(null)
   const [uploadingConclusionAttachment, setUploadingConclusionAttachment] = useState(false)
   const [newDiscussion, setNewDiscussion] = useState("")
+  const [aiRoleTarget, setAiRoleTarget] = useState<"pm" | "pj" | "tech" | null>(null)
+  const [aiReplying, setAiReplying] = useState(false)
   const discussionInputRef = useRef<HTMLTextAreaElement>(null)
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [replyContent, setReplyContent] = useState("")
@@ -277,7 +283,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
   const handleSubmitDiscussion = async () => {
     if (!activeStage || !team || !newDiscussion.trim()) return
     try {
-      await createProjectDiscussion(projectId, {
+      const post = await createProjectDiscussion(projectId, {
         groupId: team.id,
         stageId: activeStage.id,
         content: newDiscussion,
@@ -286,8 +292,31 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
       })
       setNewDiscussion("")
       setAttachment(null)
+      const role = aiRoleTarget
+      setAiRoleTarget(null)
+
+      // If @AI role selected, trigger AI reply
+      if (role) {
+        setAiReplying(true)
+        try {
+          const result = await chatWithAITutor(projectId, {
+            stageId: activeStage.id,
+            role,
+            messages: [{ role: "user", content: newDiscussion }],
+          })
+          await replyToDiscussion(post.post.id, {
+            content: result.reply.content,
+            asAiRole: role,
+          })
+        } catch {
+          toast.error("AI tutor failed to respond")
+        } finally {
+          setAiReplying(false)
+        }
+      }
+
       await loadWorkspace()
-      toast.success("Posted")
+      if (!role) toast.success("Posted")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't post")
     }
@@ -574,11 +603,28 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
 
                         {(discussion.replies.length > 0 || replyingTo === discussion.id) && (
                           <div className="ml-4 mt-2 space-y-2 border-l pl-4">
-                            {discussion.replies.map((reply) => (
-                              <div key={reply.id} className={cn("rounded-lg border p-3", discussionReplyCardClass(isTeacherAuthor(reply.authorRole)))}>
+                            {discussion.replies.map((reply) => {
+                              const aiRoleColor = reply.aiRole === "pm" ? "border-amber-300 bg-amber-50/50" :
+                                reply.aiRole === "pj" ? "border-blue-300 bg-blue-50/50" :
+                                reply.aiRole === "tech" ? "border-emerald-300 bg-emerald-50/50" : null
+                              const aiRoleLabel = reply.aiRole === "pm" ? "AI · PM" :
+                                reply.aiRole === "pj" ? "AI · PjM" :
+                                reply.aiRole === "tech" ? "AI · Tech" : null
+                              return (
+                              <div key={reply.id} className={cn("rounded-lg border p-3",
+                                aiRoleColor || discussionReplyCardClass(isTeacherAuthor(reply.authorRole))
+                              )}>
                                 <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                  {isTeacherAuthor(reply.authorRole) && <TeacherBadge size="sm" />}
-                                  <span className="text-xs font-medium">{reply.author}</span>
+                                  {aiRoleLabel ? (
+                                    <Badge className={cn("text-[10px] h-4 px-1 gap-0.5 border-0",
+                                      reply.aiRole === "pm" ? "bg-amber-500 text-white" :
+                                      reply.aiRole === "pj" ? "bg-blue-500 text-white" :
+                                      "bg-emerald-500 text-white"
+                                    )}>{aiRoleLabel}</Badge>
+                                  ) : isTeacherAuthor(reply.authorRole) ? (
+                                    <TeacherBadge size="sm" />
+                                  ) : null}
+                                  <span className="text-xs font-medium">{aiRoleLabel ? "AI Tutor" : reply.author}</span>
                                   <span className="text-[10px] text-muted-foreground">{reply.time}</span>
                                 </div>
                                 <MentionText content={reply.content} className="text-sm" />
@@ -586,7 +632,7 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                                   <AttachmentLink url={reply.attachmentUrl} name={reply.attachmentName} />
                                 )}
                               </div>
-                            ))}
+                            )})}
                             {replyingTo === discussion.id && (
                               <ReplyComposer
                                 value={replyContent}
@@ -613,15 +659,15 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                   placeholder="Share ideas or stage progress… Use @Instructor to notify the instructor"
                   className="min-h-[96px] mb-3 bg-card"
                 />
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Input type="file" className="max-w-xs" disabled={uploading} onChange={(event) => void handleUpload(event.target.files?.[0] ?? null)} />
-                    {attachment && <Badge variant="secondary">{attachment.name}</Badge>}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Input type="file" className="max-w-[140px] h-8 text-xs" disabled={uploading} onChange={(event) => void handleUpload(event.target.files?.[0] ?? null)} />
+                    {attachment && <Badge variant="secondary" className="text-xs">{attachment.name}</Badge>}
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="gap-1"
+                      className="gap-1 h-7 px-2 text-xs"
                       onClick={() => {
                         const el = discussionInputRef.current
                         const { next, cursor } = insertTeacherMention(
@@ -637,13 +683,49 @@ export function ProjectWorkspace({ projectId, initialStageId, onBack, onGoToCoCr
                       }}
                       title={`Insert ${TEACHER_MENTION_TOKEN} — notifies the instructor`}
                     >
-                      <AtSign className="size-3.5" />
+                      <AtSign className="size-3" />
                       Instructor
                     </Button>
+                    {/* @PM */}
+                    <Button
+                      type="button"
+                      variant={aiRoleTarget === "pm" ? "default" : "outline"}
+                      size="sm"
+                      className={aiRoleTarget === "pm" ? "gap-1 h-7 px-2 text-xs bg-amber-500 hover:bg-amber-600" : "gap-1 h-7 px-2 text-xs border-amber-200 text-amber-600 hover:bg-amber-50"}
+                      onClick={() => setAiRoleTarget((prev) => prev === "pm" ? null : "pm")}
+                      title="Ask Product Manager AI"
+                    >
+                      <Lightbulb className="size-3" />
+                      PM
+                    </Button>
+                    {/* @PjM */}
+                    <Button
+                      type="button"
+                      variant={aiRoleTarget === "pj" ? "default" : "outline"}
+                      size="sm"
+                      className={aiRoleTarget === "pj" ? "gap-1 h-7 px-2 text-xs bg-blue-500 hover:bg-blue-600" : "gap-1 h-7 px-2 text-xs border-blue-200 text-blue-600 hover:bg-blue-50"}
+                      onClick={() => setAiRoleTarget((prev) => prev === "pj" ? null : "pj")}
+                      title="Ask Project Manager AI"
+                    >
+                      <ListChecks className="size-3" />
+                      PjM
+                    </Button>
+                    {/* @Tech */}
+                    <Button
+                      type="button"
+                      variant={aiRoleTarget === "tech" ? "default" : "outline"}
+                      size="sm"
+                      className={aiRoleTarget === "tech" ? "gap-1 h-7 px-2 text-xs bg-emerald-500 hover:bg-emerald-600" : "gap-1 h-7 px-2 text-xs border-emerald-200 text-emerald-600 hover:bg-emerald-50"}
+                      onClick={() => setAiRoleTarget((prev) => prev === "tech" ? null : "tech")}
+                      title="Ask Tech Mentor AI"
+                    >
+                      <Monitor className="size-3" />
+                      Tech
+                    </Button>
                   </div>
-                  <Button disabled={!newDiscussion.trim()} onClick={handleSubmitDiscussion} className="gap-2">
-                    <Send className="size-4" />
-                    Post
+                  <Button disabled={!newDiscussion.trim() || aiReplying} onClick={handleSubmitDiscussion} className="gap-2">
+                    {aiReplying ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    {aiReplying ? "AI thinking..." : aiRoleTarget ? `Ask ${aiRoleTarget.toUpperCase()}` : "Post"}
                   </Button>
                 </div>
               </div>

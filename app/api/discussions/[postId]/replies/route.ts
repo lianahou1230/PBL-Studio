@@ -9,6 +9,7 @@ import { NOTIFICATION_TITLE } from "@/lib/ui-labels"
 
 const schema = z.object({
   content: z.string().trim().min(1),
+  asAiRole: z.enum(["pm", "pj", "tech"]).optional(),
   attachmentUrl: z.string().trim().optional(),
   attachmentName: z.string().trim().optional(),
 })
@@ -61,10 +62,13 @@ export async function POST(request: Request, context: { params: Promise<{ postId
     return fail("You don't have permission to reply", 403)
   }
 
+  const isAiReply = !!parsed.data.asAiRole
+
   const reply = await prisma.discussionReply.create({
     data: {
       postId,
       content: parsed.data.content,
+      aiRole: parsed.data.asAiRole ?? null,
       attachmentUrl: parsed.data.attachmentUrl,
       attachmentName: parsed.data.attachmentName,
       authorId: user.id,
@@ -78,7 +82,8 @@ export async function POST(request: Request, context: { params: Promise<{ postId
     })
   }
 
-  if (user.role === UserRole.STUDENT && post.groupId) {
+  // Skip notifications for AI-authored replies
+  if (!isAiReply && user.role === UserRole.STUDENT && post.groupId) {
     const source = `${post.project.course.name} - ${post.project.name}`
     const groupLabel = post.group?.name ?? "team"
     if (contentMentionsTeacher(parsed.data.content)) {

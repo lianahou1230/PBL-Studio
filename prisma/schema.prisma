@@ -72,6 +72,7 @@ model User {
   notifications    Notification[]
   lectureFiles     LectureFile[]         @relation("LectureFileUploader")
   aiTutorMessages  AITutorMessage[]
+  thinkingAnalyses StudentThinkingAnalysis[] @relation("ThinkingAnalysisUser")
 }
 
 model Upload {
@@ -392,6 +393,7 @@ model DiscussionReply {
   postId    String
   authorId  String
   content   String
+  aiRole    String?
   attachmentUrl String?
   attachmentName String?
   createdAt DateTime       @default(now())
@@ -451,5 +453,43 @@ model AITutorMessage {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, projectId, stageId, roleKey])
+  @@index([createdAt])
+}
+
+model AIGroupSummary {
+  id        String   @id @default(cuid())
+  groupId   String
+  content   String
+  usage     Json?
+  createdAt DateTime @default(now())
+
+  @@index([groupId, createdAt])
+}
+
+model ThinkingRubric {
+  id        String                    @id @default(cuid())
+  courseId  String
+  name      String
+  criteria  String
+  updatedAt DateTime                  @updatedAt
+  createdAt DateTime                  @default(now())
+  analyses  StudentThinkingAnalysis[] @relation("ThinkingAnalysisRubric")
+
+  @@unique([courseId])
+}
+
+model StudentThinkingAnalysis {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  stageId   String
+  rubricId  String
+  content   String
+  usage     Json?
+  createdAt DateTime @default(now())
+  user      User           @relation("ThinkingAnalysisUser", fields: [userId], references: [id], onDelete: Cascade)
+  rubric    ThinkingRubric @relation("ThinkingAnalysisRubric", fields: [rubricId], references: [id], onDelete: Cascade)
+
+  @@index([userId, courseId, stageId])
   @@index([createdAt])
 }

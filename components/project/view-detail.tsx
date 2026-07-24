@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowLeft, BarChart3, GraduationCap, LayoutDashboard, MessageCircle, Reply, Send, ThumbsUp } from "lucide-react"
+import { ArrowLeft, BarChart3, Bot, GraduationCap, LayoutDashboard, Loader2, MessageCircle, Reply, Send, Sparkles, ThumbsUp } from "lucide-react"
 import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -10,11 +10,13 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  compareStageWorkWithAI,
   createStageWorkComment,
   getStageWorkDetail,
   toggleStageWorkCommentLike,
   toggleStageWorkLike,
   uploadFile,
+  type AICompareResult,
   type StageWorkDetail,
 } from "@/lib/api-client"
 import { AttachmentLink } from "@/components/shared/attachment-link"
@@ -27,6 +29,7 @@ import {
   isTeacherAuthor,
 } from "@/components/shared/teacher-message"
 import { cn } from "@/lib/utils"
+import { AiCornerDecorations } from "@/components/shared/ai-decorations"
 
 interface ViewDetailProps {
   cardId: string
@@ -45,6 +48,8 @@ export function ViewDetail({ cardId, onBack, onGoToWorkspace, isTeacher = false 
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [replyContent, setReplyContent] = useState("")
   const [showCommentInput, setShowCommentInput] = useState(false)
+  const [aiCompare, setAiCompare] = useState<AICompareResult | null>(null)
+  const [aiCompareLoading, setAiCompareLoading] = useState(false)
 
   const loadDetail = async () => {
     setLoading(true)
@@ -394,6 +399,69 @@ export function ViewDetail({ cardId, onBack, onGoToWorkspace, isTeacher = false 
                   </p>
                 </CardContent>
               </Card>
+
+              {/* AI Compare — only show for student viewing other teams */}
+              {!data.isMine && !isTeacher && (
+                <Card className="relative overflow-visible border-violet-300/70 shadow-lg shadow-violet-500/5">
+                  <AiCornerDecorations />
+                  <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-violet-50/40 via-white to-indigo-50/40 pointer-events-none" />
+                  <div className="relative">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold text-foreground flex items-center gap-2">
+                          <div className="relative">
+                            <div className="absolute inset-0 rounded-lg bg-violet-400 blur-sm opacity-20" />
+                            <Sparkles className="size-4 text-violet-500 relative" />
+                          </div>
+                          AI Analysis
+                        </h3>
+                        {!aiCompare && (
+                          <Button
+                            size="sm" variant="outline"
+                            className="gap-1.5 h-7 text-xs border-violet-200 text-violet-700 hover:bg-violet-50 hover:border-violet-300 transition-all duration-200"
+                            disabled={aiCompareLoading}
+                            onClick={async () => {
+                              setAiCompareLoading(true)
+                              try { setAiCompare((await compareStageWorkWithAI(data.id)).analysis) }
+                              catch (e) { toast.error(e instanceof Error ? e.message : "AI analysis failed") }
+                              finally { setAiCompareLoading(false) }
+                            }}
+                          >
+                            {aiCompareLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+                            {aiCompareLoading ? "Analyzing..." : "Compare"}
+                          </Button>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      {aiCompareLoading ? (
+                        <div className="flex flex-col items-center gap-3 py-8">
+                          <div className="relative">
+                            <div className="absolute inset-0 rounded-full bg-violet-400 blur-md opacity-20 animate-pulse" />
+                            <Loader2 className="size-8 animate-spin text-violet-400 relative" />
+                          </div>
+                          <p className="text-xs text-muted-foreground">Analyzing both teams' work...</p>
+                        </div>
+                      ) : aiCompare ? (
+                        <div className="text-sm leading-relaxed whitespace-pre-wrap space-y-3 bg-white/60 rounded-xl p-3 border border-violet-200/70">
+                          {aiCompare.content}
+                        </div>
+                      ) : (
+                        <div className="text-center py-6">
+                          <div className="relative inline-block mb-3">
+                            <div className="absolute inset-0 rounded-xl bg-violet-200 blur-sm opacity-30" />
+                            <Bot className="size-10 text-violet-300 relative" />
+                          </div>
+                          <p className="text-xs text-muted-foreground leading-relaxed max-w-[220px] mx-auto">
+                            Compare {data.teamName}'s work with your team's. AI highlights strengths, improvements, and takeaways.
+                          </p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </div>
+                </Card>
+              )}
+
               <Card>
                 <CardHeader className="pb-2">
                   <h3 className="font-semibold text-foreground">Engagement</h3>

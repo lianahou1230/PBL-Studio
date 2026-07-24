@@ -424,15 +424,69 @@ export async function getTeacherGroupDetail(groupId: string) {
 // ─── AI Group Summary ────────────────────────────────────────
 
 export type AIGroupSummary = {
+  id: string
   content: string
-  generatedAt: string
+  createdAt: string
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number }
+}
+
+export async function loadAIGroupSummary(groupId: string) {
+  return request<{ summary: AIGroupSummary | null }>(`/api/teacher/groups/${groupId}/ai-summary`)
 }
 
 export async function generateAIGroupSummary(groupId: string) {
   return request<{ summary: AIGroupSummary }>(`/api/teacher/groups/${groupId}/ai-summary`, {
     method: "POST",
   })
+}
+
+// ─── Thinking Analysis (teacher evaluation) ──────────────────
+
+export type ThinkingRubric = { id: string; name: string; criteria: string; updatedAt: string }
+export type StudentThinkingResult = { id: string; studentName: string; studentEmail: string; stageId: string; content: string; createdAt: string }
+export type AIInteraction = { id: string; studentName: string; studentEmail: string; projectId: string; stageId: string; role: string; type: string; content: string; time: string; createdAt: string }
+
+export async function getThinkingRubric(courseId: string) {
+  return request<{ rubric: ThinkingRubric | null }>(`/api/teacher/courses/${courseId}/rubric`)
+}
+
+export async function saveThinkingRubric(courseId: string, payload: { name: string; criteria: string }) {
+  return request<{ rubric: ThinkingRubric }>(`/api/teacher/courses/${courseId}/rubric`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getThinkingAnalyses(courseId: string, studentId?: string) {
+  const qs = studentId ? `?studentId=${studentId}` : ""
+  return request<{ analyses: StudentThinkingResult[] }>(`/api/teacher/courses/${courseId}/thinking-analysis${qs}`)
+}
+
+export function getThinkingAnalysisExportUrl(courseId: string, studentId?: string) {
+  const qs = studentId ? `?studentId=${studentId}&format=csv` : "?format=csv"
+  return `/api/teacher/courses/${courseId}/thinking-analysis${qs}`
+}
+
+export function getAIInteractionsExportUrl(courseId: string, studentId?: string, stageId?: string) {
+  const params = new URLSearchParams({ format: "csv" })
+  if (studentId) params.set("studentId", studentId)
+  if (stageId) params.set("stageId", stageId)
+  return `/api/teacher/courses/${courseId}/ai-interactions?${params.toString()}`
+}
+
+export async function generateThinkingAnalysis(courseId: string, payload: { studentId: string; stageId: string }) {
+  return request<{ analysis: StudentThinkingResult }>(`/api/teacher/courses/${courseId}/thinking-analysis`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getAIInteractions(courseId: string, studentId?: string, stageId?: string) {
+  const params = new URLSearchParams()
+  if (studentId) params.set("studentId", studentId)
+  if (stageId) params.set("stageId", stageId)
+  const qs = params.toString()
+  return request<{ interactions: AIInteraction[] }>(`/api/teacher/courses/${courseId}/ai-interactions${qs ? `?${qs}` : ""}`)
 }
 
 export async function sendTeacherIntervention(
@@ -604,6 +658,7 @@ export type WorkspaceDiscussion = {
     id: string
     author: string
     authorRole: "STUDENT" | "TEACHER"
+    aiRole: string | null
     content: string
     attachmentUrl: string | null
     attachmentName: string | null
@@ -665,7 +720,7 @@ export async function createProjectDiscussion(
 
 export async function replyToDiscussion(
   postId: string,
-  payload: { content: string; attachmentUrl?: string; attachmentName?: string },
+  payload: { content: string; asAiRole?: "pm" | "pj" | "tech"; attachmentUrl?: string; attachmentName?: string },
 ) {
   return request<{ reply: { id: string } }>(`/api/discussions/${postId}/replies`, {
     method: "POST",
@@ -764,6 +819,20 @@ export async function createStageWorkComment(
   return request<{ comment: { id: string } }>(`/api/stage-works/${stageWorkId}/comments`, {
     method: "POST",
     body: JSON.stringify(payload),
+  })
+}
+
+// ─── AI Compare (showcase peer analysis) ────────────────────
+
+export type AICompareResult = {
+  content: string
+  comparedTeam: string
+  usage?: { promptTokens: number; completionTokens: number; totalTokens: number }
+}
+
+export async function compareStageWorkWithAI(stageWorkId: string) {
+  return request<{ analysis: AICompareResult }>(`/api/stage-works/${stageWorkId}/ai-compare`, {
+    method: "POST",
   })
 }
 
