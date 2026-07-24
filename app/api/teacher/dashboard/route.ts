@@ -7,7 +7,6 @@ import { toRelativeTime } from "@/lib/project-collab"
 
 function groupActivityAt(group: {
   lastActivityAt: Date | null
-  updatedAt: Date
   stageWorks: Array<{ updatedAt: Date }>
 }) {
   return resolveGroupLastActivityAt(group, group.stageWorks)
@@ -52,6 +51,7 @@ export async function GET() {
 
   const activeGroups = groups.filter((group) => {
     const at = groupActivityAt(group)
+    if (!at) return false
     const days = (Date.now() - at.getTime()) / 86_400_000
     return days <= 7
   })
@@ -109,7 +109,7 @@ export async function GET() {
         id: `risk-${group.id}`,
         type: "system" as const,
         message: `"${group.projectName}" ${group.name}: ${prefix} (${update.label})`,
-        time: toRelativeTime(activityAt),
+        time: activityAt ? toRelativeTime(activityAt) : "No updates yet",
         priority: update.status === "danger" ? ("danger" as const) : ("warning" as const),
         projectId: group.projectId,
         groupId: group.id,

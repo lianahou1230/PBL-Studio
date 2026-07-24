@@ -117,13 +117,18 @@ export async function getTeacherGroup(groupId: string, teacherId: string) {
   })
 }
 
+/**
+ * Resolve the latest *student/work* activity timestamp for update-status traffic lights.
+ * Do not fall back to Group.updatedAt — row create/touch is not process activity
+ * (DEF-B06-001: null lastActivityAt + no stage works must remain "No updates yet").
+ */
 export function resolveGroupLastActivityAt(
-  group: { lastActivityAt: Date | null; updatedAt: Date },
+  group: { lastActivityAt: Date | null },
   stageWorks: Array<{ updatedAt: Date }> = [],
-) {
-  let latest = group.lastActivityAt ?? group.updatedAt
+): Date | null {
+  let latest: Date | null = group.lastActivityAt ?? null
   for (const work of stageWorks) {
-    if (work.updatedAt > latest) latest = work.updatedAt
+    if (!latest || work.updatedAt > latest) latest = work.updatedAt
   }
   return latest
 }

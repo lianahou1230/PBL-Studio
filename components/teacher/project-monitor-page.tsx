@@ -120,8 +120,8 @@ export function ProjectMonitorPage({ projectId, onBack, onViewGroup }: ProjectMo
       const ra = STATUS_RANK[a.updateStatus]
       const rb = STATUS_RANK[b.updateStatus]
       if (ra !== rb) return ra - rb
-      const da = a.lastUpdateDays ?? -1
-      const db = b.lastUpdateDays ?? -1
+      const da = a.lastUpdateDays ?? Number.POSITIVE_INFINITY
+      const db = b.lastUpdateDays ?? Number.POSITIVE_INFINITY
       return db - da
     })
   }, [data])
