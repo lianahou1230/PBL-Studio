@@ -113,7 +113,7 @@ Student todos also fold in course announcements; instructors get mention / reply
 | `npm run prisma:seed` | Minimal demo data |
 | `npm run prisma:seed:demo` | Full-path demo (Tutor, lectures, @AI, thinking analysis, summary, Compare, Showcase, interventions, applications, multi-group health, etc.) |
 
-Accounts and invite codes: [README.md](./README.md). Product walkthrough: [demo intro video (Release)](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL%20Studio%20demo%20Intro%20Video.mp4).
+Accounts and invite codes: [README.md](./README.md). Product walkthrough: [demo intro video (Release)](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL.Studio.demo.Intro.Video.mp4).
 
 ---
 

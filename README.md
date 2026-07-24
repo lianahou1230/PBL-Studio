@@ -5,7 +5,7 @@ A **Project-Based Learning (PBL)** web app for university classrooms: course enr
 **Quick start:** clone → `npm install` → migrate → `npm run prisma:seed:demo` → `npm run dev` → open [http://localhost:3000](http://localhost:3000).
 
 - Implemented features: [`FEATURES.md`](./FEATURES.md)
-- Product walkthrough video (GitHub Release asset): [PBL Studio demo Intro Video](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL%20Studio%20demo%20Intro%20Video.mp4)
+- Product walkthrough video (GitHub Release asset): [PBL Studio demo Intro Video](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL.Studio.demo.Intro.Video.mp4)
 
 ## Stack
 
@@ -102,7 +102,7 @@ Empty instructor dashboard: `empty.teacher@example.com` / `teacher123`.
 | `WARMUP26`   | CAD Sketching Warm-up           | Multi-course + Leave Course + NOT_STARTED project |
 | `SANDBOX26`  | Engineering Expression Elective | Teacher empty “create project”                    |
 
-These invite codes map to scenes in the [demo intro video](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL%20Studio%20demo%20Intro%20Video.mp4).
+These invite codes map to scenes in the [demo intro video](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL.Studio.demo.Intro.Video.mp4).
 
 ### 6. Start the dev server
 
@@ -189,7 +189,7 @@ FEATURES.md          # Implemented feature inventory
 ## Docs
 
 - Implemented features: [`FEATURES.md`](./FEATURES.md)
-- Demo intro video: [Release `demo-video-v1`](https://github.com/lianahou1230/PBL-Studio/releases/tag/demo-video-v1) ([direct download](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL%20Studio%20demo%20Intro%20Video.mp4))
+- Demo intro video: [Release `demo-video-v1`](https://github.com/lianahou1230/PBL-Studio/releases/tag/demo-video-v1) ([direct download](https://github.com/lianahou1230/PBL-Studio/releases/download/demo-video-v1/PBL.Studio.demo.Intro.Video.mp4))
 
 ## Do not commit
 
